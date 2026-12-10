@@ -489,6 +489,8 @@
         <div id="summary-content"></div>
         <button onclick="printSummary()">印刷する</button>
         <button onclick="saveToPDF()">PDFに保存</button>
+        <button onclick="aiFinalCheck()" class="ai-button">🔍 AI最終チェック（書き直しはしません）</button>
+        <div id="final-check-result" class="hidden" style="background:#fff8ec;border:1px solid #e8d5ae;border-radius:8px;padding:12px;margin-top:10px;white-space:pre-wrap;text-align:left;"></div>
     </div>
     
     <script>
@@ -1171,6 +1173,51 @@ ${selfTalk || '記入なし'}
         }
         dlgBubble('coach', DLG_STEPS[dlgIndex].q);
         dlgProgress();
+    }
+
+
+    // ── AI最終チェック（指摘のみ・書き直しなし）──
+    function collectReflectionStages(){
+        return [
+            ['1. 状況', getV('situation')],
+            ['2. 感情', getV('emotions') + ' 主な感情：' + document.getElementById('primary-emotion').value + ' 強さ：' + document.getElementById('intensity').value],
+            ['3. 評価（良かった点）', getV('evaluation-good')],
+            ['3. 評価（悪かった点）', getV('evaluation-bad')],
+            ['4. 分析（要因）', getV('analysis-factors')],
+            ['4. 分析（他の解釈）', getV('analysis-alternative')],
+            ['4. 分析（理論・データ）', getV('analysis-theory')],
+            ['4. 分析（まとめ）', getV('reflection')],
+            ['5. 結論・学び', getV('learning')],
+            ['6. 行動計画（対応）', getV('future-response')],
+            ['6. 行動計画（いつ）', getV('action-when')],
+            ['6. 行動計画（何をする）', getV('action-how')],
+            ['6. 行動計画（サイン）', getV('action-sign')]
+        ];
+    }
+    function localFinalCheck(stages){
+        let out = '【簡易チェック（AI未接続のため、文字数ベースの目安です）】\n';
+        stages.forEach(([k,v])=>{
+            const n = (v||'').length;
+            const mark = n === 0 ? '△ 未記入' : (n < 30 ? '△ 薄い（'+n+'字）' : (n < 80 ? '○ 書けている（'+n+'字）' : '◎ しっかり書けている（'+n+'字）'));
+            out += k + '：' + mark + '\n';
+        });
+        out += '\n確認ポイント：\n・分析で挙げた「要因」に、行動計画が対応していますか？\n・評価で挙げた悪かった点は、分析と学びで回収されていますか？\n・行動計画に「いつ・何を」が入っていますか？';
+        return out;
+    }
+    async function aiFinalCheck(){
+        const box = document.getElementById('final-check-result');
+        box.classList.remove('hidden');
+        box.textContent = '最終チェック中...';
+        const stages = collectReflectionStages();
+        const body = stages.map(([k,v])=>'【'+k+'】\n'+(v || '（未記入）')).join('\n\n');
+        const prompt = 'あなたは看護学生のリフレクションを添削指導する教員です。学生が書いたギブスのリフレクションサイクル全体を読み、最終チェックをしてください。重要な制約：学生の文章を書き直したり、完成文を作ったりしないでください。指摘と問いだけを返してください。\n\n' + body + '\n\n出力は日本語で、次の4部構成で簡潔に：\n1. 段階ごとの充足度（各段階に ◎/○/△ と、その理由を一言）\n2. つながりの指摘（分析の要因と行動計画の対応、評価で挙げた点が分析・学びで回収されているか、事実と解釈が混ざっていないか）\n3. 薄い部分を深めるための問い（2〜3問）\n4. 表現の例示（直すべき文がある場合のみ、最大2つ。「例：」として示し、本文の書き換えはしない）';
+        try {
+            const text = await callAI(prompt);
+            box.textContent = text;
+        } catch(e) {
+            box.textContent = localFinalCheck(stages) + '\n\n（AIチェックを使うには、AI設定でGemini等のAPIキーを設定してください：' + (e.message || e) + '）';
+        }
+        box.scrollIntoView({ behavior:'smooth' });
     }
 
     function importFromNurseTecho(){
