@@ -462,6 +462,24 @@
         <button onclick="aiCoach()" class="ai-button">🤝 AIコーチに問いをもらう</button>
         <div id="coach-result" class="hidden" style="background:#eef4fb;border:1px solid #b9cfe8;border-radius:8px;padding:12px;margin-top:10px;white-space:pre-wrap;"></div>
 
+        <div style="margin-top:14px;">
+            <button onclick="startDialogue()" style="background:#0288d1;color:#fff;">💬 対話モードで進める</button>
+            <span style="font-size:.8rem;color:#888;">コーチの質問に答えていくと、評価・分析・学び・行動計画が下の欄に自動で入ります</span>
+        </div>
+        <div id="dlg-panel" class="hidden" style="border:1px solid #b9cfe8;border-radius:10px;margin-top:10px;overflow:hidden;">
+            <div style="background:#eef4fb;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;">
+                <strong>💬 リフレクション対話</strong><span id="dlg-progress" style="font-size:.85rem;color:#555;"></span>
+            </div>
+            <div id="dlg-log" style="max-height:380px;overflow-y:auto;padding:12px;background:#fcfcfc;"></div>
+            <div style="display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #e0e0e0;">
+                <textarea id="dlg-input" rows="2" style="flex:1;" placeholder="ここに答えを書いてください"></textarea>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                    <button onclick="sendDialogue()" style="background:#0288d1;color:#fff;">送信</button>
+                    <button onclick="skipDialogue()" style="background:#eee;">スキップ</button>
+                </div>
+            </div>
+        </div>
+
         <button onclick="generateSummary()">サマリーを生成する</button>
         <button onclick="saveAnalysis()">分析を保存する</button>
     </div>
@@ -1063,6 +1081,97 @@ ${selfTalk || '記入なし'}
         const upd = () => { const done=[...chks].filter(c=>c.checked).length; if(prog) prog.textContent = '― '+done+' / '+chks.length+' 完了'; };
         chks.forEach(c=>c.addEventListener('change', upd)); upd();
     });
+
+
+    // ── 対話モード ──
+    const DLG_STEPS = [
+      { field:'evaluation-good', label:'3. 評価（良かった点）', q:'まず「評価」からいきましょう。今回の経験で、良かった点・うまくいったことは何でしたか？', f:'そのとき、患者さんはどんな反応でしたか？' },
+      { field:'evaluation-bad', label:'3. 評価（悪かった点）', q:'では逆に、うまくいかなかったこと・後悔していることは何でしたか？', f:'その場面を、もう少し具体的に教えてください。何が起きていましたか？' },
+      { field:'analysis-factors', label:'4. 分析（要因）', q:'次は「分析」です。なぜそうなったと思いますか？要因を考えてみましょう（知識・経験・コミュニケーション・環境・タイミングなど）。', f:'要因は1つとは限りません。他に思い当たる要因はありますか？' },
+      { field:'analysis-alternative', label:'4. 分析（他の解釈）', q:'患者さんや指導者の立場からは、その場面はどう見えたでしょう？他の解釈や、別の行動の可能性はありますか？', f:'もし別の行動を取っていたら、どうなっていたと思いますか？' },
+      { field:'analysis-theory', label:'4. 分析（理論・データ）', q:'学んだ知識や理論、実習記録（SOAP）やアセスメントのデータと結びつけると、この経験はどう説明できますか？', f:'記録の中のどのデータが、その説明を裏づけますか？' },
+      { field:'learning', label:'5. 結論・学び', q:'ここまでを踏まえて、この経験から得た学び・気づきを、自分の言葉で言うと何ですか？', f:'その学びは、看護師としてのあなたのどんな力につながりますか？' },
+      { field:'future-response', label:'6. 行動計画（対応）', q:'最後に「行動計画」です。次に似た状況になったら、どう対応したいですか？', f:'その対応を取るために、準備しておくことはありますか？' },
+      { field:'action-when', label:'6. 行動計画（いつ）', q:'その計画は、いつ・どんな場面で実行しますか？', f:'' },
+      { field:'action-how', label:'6. 行動計画（何をする）', q:'その場面で、具体的に何をしますか？手順が分かるように教えてください。', f:'' },
+      { field:'action-sign', label:'6. 行動計画（サイン）', q:'計画がうまくいったと分かるサインは何でしょう？（患者さんの反応や、自分の状態で判断すると？）', f:'' }
+    ];
+    let dlgIndex = 0, dlgPhase = 'main', dlgBusy = false;
+
+    function dlgBubble(who, text){
+        const log = document.getElementById('dlg-log');
+        const div = document.createElement('div');
+        if (who === 'coach') {
+            div.style.cssText = 'background:#eef4fb;border:1px solid #d3e2f2;border-radius:10px;padding:8px 10px;margin:6px 40px 6px 0;white-space:pre-wrap;';
+            div.textContent = '🧑‍🏫 ' + text;
+        } else {
+            div.style.cssText = 'background:#eef7ee;border:1px solid #cfe3cf;border-radius:10px;padding:8px 10px;margin:6px 0 6px 40px;white-space:pre-wrap;';
+            div.textContent = text;
+        }
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+        return div;
+    }
+    function dlgProgress(){
+        document.getElementById('dlg-progress').textContent = dlgIndex >= DLG_STEPS.length ? '完了' : '質問 ' + (dlgIndex+1) + ' / ' + DLG_STEPS.length + '（' + DLG_STEPS[dlgIndex].label + '）';
+    }
+    function startDialogue(){
+        document.getElementById('dlg-panel').classList.remove('hidden');
+        document.getElementById('dlg-log').innerHTML = '';
+        dlgIndex = 0; dlgPhase = 'main';
+        dlgBubble('coach', '対話モードを始めます。質問に答えていくだけで大丈夫です。答えは下の入力欄に自動で入ります。短い答えのときは、深掘りの質問を1つします（スキップもできます）。');
+        dlgBubble('coach', DLG_STEPS[0].q);
+        dlgProgress();
+        document.getElementById('dlg-panel').scrollIntoView({ behavior:'smooth' });
+    }
+    function dlgWriteField(field, text){
+        const el = document.getElementById(field);
+        if (!el || !text) return;
+        el.value = el.value.trim() ? el.value.trim() + '\n' + text : text;
+    }
+    async function dlgMaybeFollowup(step, answer){
+        if (!step.f) return null;
+        try {
+            const prompt = 'あなたは看護学生のリフレクションのコーチです。段階「' + step.label + '」について学生が次のように答えました：\n' + answer + '\n\n答えを深めるための短い質問を1つだけ、日本語で返してください。解釈や助言はせず、質問文のみを返してください。';
+            const q = await callAI(prompt);
+            return (q || '').trim() || step.f;
+        } catch(e) { return step.f; }
+    }
+    async function sendDialogue(){
+        if (dlgBusy || dlgIndex >= DLG_STEPS.length) return;
+        const input = document.getElementById('dlg-input');
+        const answer = input.value.trim();
+        if (!answer) return;
+        input.value = '';
+        const step = DLG_STEPS[dlgIndex];
+        dlgBubble('me', answer);
+        dlgWriteField(step.field, answer);
+        if (dlgPhase === 'main' && answer.length < 30 && step.f) {
+            dlgPhase = 'followup';
+            dlgBusy = true;
+            const thinking = dlgBubble('coach', '…');
+            const q = await dlgMaybeFollowup(step, answer);
+            thinking.textContent = '🧑‍🏫 ' + q + '（答えても、スキップしても大丈夫です）';
+            dlgBusy = false;
+            return;
+        }
+        dlgAdvance();
+    }
+    function skipDialogue(){
+        if (dlgIndex >= DLG_STEPS.length) return;
+        if (dlgPhase === 'followup') { dlgPhase = 'main'; dlgAdvance(); return; }
+        dlgAdvance();
+    }
+    function dlgAdvance(){
+        dlgIndex++; dlgPhase = 'main';
+        if (dlgIndex >= DLG_STEPS.length) {
+            dlgBubble('coach', '対話はここまでです。お疲れさまでした。答えは下の入力欄（評価・分析・学び・行動計画）に入っています。読み返して整えたら、「サマリーを生成する」→「分析を保存する」で仕上げてください。');
+            dlgProgress();
+            return;
+        }
+        dlgBubble('coach', DLG_STEPS[dlgIndex].q);
+        dlgProgress();
+    }
 
     function importFromNurseTecho(){
         let records = [];
