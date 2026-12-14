@@ -1332,5 +1332,62 @@ ${selfTalk || '記入なし'}
         }
     }
     </script>
+<script>
+// ── 自動保存・復元（画面を移っても入力が消えないように） ──
+(function () {
+  var KEY = 'matome_autosave';
+  var EXCLUDE = { 'api-key': 1, 'dlg-input': 1, 'ai-provider': 1 };
+  var timer = null;
+  function fields() {
+    return Array.prototype.slice.call(document.querySelectorAll('textarea[id], input[id], select[id]'))
+      .filter(function (el) { return !EXCLUDE[el.id] && el.type !== 'password' && el.type !== 'file'; });
+  }
+  function autosave() {
+    try {
+      var data = { values: {}, checks: [], savedAt: new Date().toISOString() };
+      var has = false;
+      fields().forEach(function (el) {
+        data.values[el.id] = el.value;
+        if (el.value && el.value.trim()) has = true;
+      });
+      document.querySelectorAll('.rf-chk').forEach(function (c) { data.checks.push(c.checked); });
+      if (!has && !data.checks.some(Boolean)) return;
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch (e) {}
+  }
+  function autosaveSoon() { clearTimeout(timer); timer = setTimeout(autosave, 600); }
+  document.addEventListener('input', autosaveSoon);
+  document.addEventListener('change', autosaveSoon);
+  window.addEventListener('pagehide', autosave);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') autosave(); });
+  window.addEventListener('load', function () {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (!data || !data.values) return;
+      var restored = false;
+      fields().forEach(function (el) {
+        if (data.values[el.id] != null && data.values[el.id] !== '' && !el.value) {
+          el.value = data.values[el.id];
+          restored = true;
+        }
+      });
+      if (Array.isArray(data.checks)) {
+        document.querySelectorAll('.rf-chk').forEach(function (c, i) {
+          if (data.checks[i]) { c.checked = true; c.dispatchEvent(new Event('change')); restored = true; }
+        });
+      }
+      if (restored) {
+        var when = data.savedAt ? new Date(data.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+        var note = document.createElement('div');
+        note.style.cssText = 'background:#e8f4f8;border:1px solid #b8d8e8;border-radius:10px;padding:10px 14px;margin:12px;font-size:13px;color:#1f4a5a';
+        note.textContent = '↩️ 前回の入力を復元しました（' + when + ' 自動保存）。新しく書き始める場合は、各欄を書き換えてください。';
+        document.body.insertBefore(note, document.body.children[1] || null);
+      }
+    } catch (e) {}
+  });
+})();
+</script>
 </body>
 </html>
