@@ -290,7 +290,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
     
     <div class="container">
         <h2>感情分析ツール</h2>
-        <p>このツールは、特に「感情」のステップに焦点を当て、AIを活用してあなたの感情の起源を深く理解するのに役立ちます。</p>
+        <p>このツールは、ギブスのリフレクションサイクルに沿って振り返りを進める支援ツールです。AIはあなたの代わりに解釈や文章を書かず、問いと観点を返します。考えるのはあなた自身です。</p>
         
         <div class="tab-container">
             <button class="tab active" onclick="openTab(event, 'input-tab')">入力</button>
@@ -299,6 +299,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
         </div>
         
         <div id="input-tab" class="tab-content active">
+            <div role="alert" style="margin:0 0 12px;padding:10px 14px;background:#fff3cd;border:1px solid #e0a800;border-radius:8px;color:#664d03;font-size:13px;line-height:1.6;">⚠️ 患者さんを特定できる情報（氏名・ID等）は入力しないでください。入力内容はAI分析のためGoogle（Gemini）へ送信されます。</div>
             <div id="prev-plan-box" class="hidden" style="background:#fdf6ec;border:1px solid #e8d5ae;border-radius:8px;padding:12px;margin-bottom:14px;">
                 <strong>🔁 前回の行動計画（サイクルを回す）</strong>
                 <p id="prev-plan-text" style="white-space:pre-wrap;margin:8px 0;"></p>
@@ -387,7 +388,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
             </div>
 
             <button id="analyze-btn" onclick="analyzeEmotions()">基本分析</button>
-            <button id="ai-analyze-btn" class="ai-button" onclick="aiAnalyzeEmotions()">AI分析</button>
+            <button id="ai-analyze-btn" class="ai-button" onclick="aiAnalyzeEmotions()">🤝 AIに問いをもらう（書き直しはしません）</button>
         </div>
         
         <div id="history-tab" class="tab-content">
@@ -411,35 +412,36 @@ h1, h2, h3 { color: var(--series-primary-dark); }
         </div>
     </div>
     
-    <div id="results-container" class="container hidden">
-        <h2>感情分析結果</h2>
+    <div id="results-container" class="container">
+        <h2>評価・分析・結論・行動計画</h2>
+        <p style="font-size:.85rem;color:#666;">基本分析・AIの問いを使うかどうかに関わらず、ここから直接書けます。</p>
         
         <div id="analysis-loading" class="hidden">
-            <p>AIによる分析を実行中...</p>
+            <p>AIが問いを作成中...</p>
             <div class="loader"></div>
         </div>
         
-        <div class="emotion-source">
+        <div class="emotion-source hidden" id="emotion-source-box">
             <h3>基本感情分析</h3>
             <div id="emotion-analysis-result"></div>
         </div>
         
         <div id="ai-analysis-container" class="ai-analysis hidden">
-            <h3>AI感情分析</h3>
+            <h3>AIからの問いと観点（解釈や完成文ではありません）</h3>
             <div id="ai-analysis-result"></div>
             
             <div class="sentiment-analysis">
-                <h4>感情テキスト分析</h4>
+                <h4>感情の向きを考える問い</h4>
                 <div id="sentiment-result"></div>
             </div>
             
             <div class="emotion-keywords">
-                <h4>感情キーワード抽出</h4>
+                <h4>言葉に注目する観点</h4>
                 <div id="keywords-result"></div>
             </div>
             
             <div class="cognitive-patterns">
-                <h4>認知パターンの特定</h4>
+                <h4>考え方のクセに気づく問い</h4>
                 <div id="cognitive-result"></div>
             </div>
         </div>
@@ -537,17 +539,22 @@ h1, h2, h3 { color: var(--series-primary-dark); }
     </div>
     
     <script>
+        function escHtmlMT(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+        function isValidGeminiKeyMT(v){return /^AIza[0-9A-Za-z_-]{20,}$/.test(String(v||'').trim());}
         // 保存されたデータを格納する配列
         let savedAnalyses = [];
         
         // ページ読み込み時の処理
         window.onload = function() {
             // ローカルストレージからデータを取得
-            const savedData = localStorage.getItem('emotionAnalyses');
-            if (savedData) {
-                savedAnalyses = JSON.parse(savedData);
-                updateHistoryList();
-            }
+            try {
+                const savedData = localStorage.getItem('emotionAnalyses');
+                if (savedData) {
+                    const parsed = JSON.parse(savedData);
+                    savedAnalyses = Array.isArray(parsed) ? parsed : [];
+                }
+            } catch(e) { savedAnalyses = []; alert('保存履歴データが破損していたため、履歴を読み込めませんでした。'); }
+            updateHistoryList();
             
             // 感情の強さの表示を更新
             document.getElementById('intensity').addEventListener('input', function() {
@@ -655,6 +662,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
             );
             
             // 結果を表示
+            document.getElementById('emotion-source-box').classList.remove('hidden');
             document.getElementById('emotion-analysis-result').innerHTML = analysisResult;
             document.getElementById('results-container').classList.remove('hidden');
             document.getElementById('ai-analysis-container').classList.add('hidden');
@@ -696,6 +704,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
                 situation, emotions, primaryEmotion, intensity, 
                 bodyResponse, triggers, pastExperiences, values, selfTalk
             );
+            document.getElementById('emotion-source-box').classList.remove('hidden');
             document.getElementById('emotion-analysis-result').innerHTML = basicAnalysisResult;
             
             // AIローディング表示
@@ -742,7 +751,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
             };
             
             // 基本的な分析を追加
-            analysis += `<p><strong>${primaryEmotion}</strong>の感情（強さ：${intensity}/10）が主に観察されました。</p>`;
+            analysis += `<p><strong>${escHtmlMT(primaryEmotion)}</strong>の感情（強さ：${escHtmlMT(intensity)}/10）が主に観察されました。</p>`;
             
             // 感情の種類に基づく一般的な分析
             if (emotionAnalysis[primaryEmotion]) {
@@ -751,39 +760,39 @@ h1, h2, h3 { color: var(--series-primary-dark); }
             
             // 身体的反応の分析
             if (bodyResponse) {
-                analysis += `<p><strong>身体的反応：</strong> ${bodyResponse}という身体的反応は、感情が強く影響していることを示しています。身体は感情のバロメーターとして機能し、内部の感情状態を外部に表現します。</p>`;
+                analysis += `<p><strong>身体的反応：</strong> ${escHtmlMT(bodyResponse)}という身体的反応は、感情が強く影響していることを示しています。身体は感情のバロメーターとして機能し、内部の感情状態を外部に表現します。</p>`;
             }
             
             // トリガーの分析
             if (triggers) {
-                analysis += `<p><strong>感情のトリガー：</strong> 「${triggers}」がこの感情を引き起こしたようです。特定のトリガーを認識することは、自分の感情パターンを理解する上で非常に重要です。</p>`;
+                analysis += `<p><strong>感情のトリガー：</strong> 「${escHtmlMT(triggers)}」がこの感情を引き起こしたようです。特定のトリガーを認識することは、自分の感情パターンを理解する上で非常に重要です。</p>`;
             }
             
             // 過去の経験との関連
             if (pastExperiences) {
-                analysis += `<p><strong>過去の経験との関連：</strong> 「${pastExperiences}」という過去の経験が、現在の感情反応に影響を与えている可能性があります。過去のパターンが現在の状況にどのように投影されているかを考えることで、感情の深い理解につながります。</p>`;
+                analysis += `<p><strong>過去の経験との関連：</strong> 「${escHtmlMT(pastExperiences)}」という過去の経験が、現在の感情反応に影響を与えている可能性があります。過去のパターンが現在の状況にどのように投影されているかを考えることで、感情の深い理解につながります。</p>`;
             }
             
             // 価値観との関連
             if (values) {
-                analysis += `<p><strong>価値観や信念との関連：</strong> 「${values}」という価値観や信念が触れられたことで、強い感情が生じた可能性があります。感情は多くの場合、私たちが大切にしている価値観や信念と密接に関連しています。</p>`;
+                analysis += `<p><strong>価値観や信念との関連：</strong> 「${escHtmlMT(values)}」という価値観や信念が触れられたことで、強い感情が生じた可能性があります。感情は多くの場合、私たちが大切にしている価値観や信念と密接に関連しています。</p>`;
             }
             
             // 内部対話の分析
             if (selfTalk) {
-                analysis += `<p><strong>内部対話の影響：</strong> 「${selfTalk}」という内部対話や考えが、あなたの感情体験に影響を与えています。内部対話は感情の増幅や軽減において重要な役割を果たします。</p>`;
+                analysis += `<p><strong>内部対話の影響：</strong> 「${escHtmlMT(selfTalk)}」という内部対話や考えが、あなたの感情体験に影響を与えています。内部対話は感情の増幅や軽減において重要な役割を果たします。</p>`;
             }
             
             // 感情の起源に関する総合的な分析
             analysis += `<h4>感情の起源に関する総合分析</h4>`;
-            analysis += `<p>提供された情報から、あなたの${primaryEmotion}という感情は、以下の要素から生じていると考えられます：</p>`;
+            analysis += `<p>提供された情報から、あなたの${escHtmlMT(primaryEmotion)}という感情は、以下の要素から生じていると考えられます：</p>`;
             analysis += `<ul>`;
             
             // 要素の追加
-            if (triggers) analysis += `<li>直接的なトリガー：${triggers}</li>`;
-            if (pastExperiences) analysis += `<li>類似した過去の経験：${pastExperiences}</li>`;
-            if (values) analysis += `<li>触れられた重要な価値観：${values}</li>`;
-            if (selfTalk) analysis += `<li>内部対話のパターン：${selfTalk}</li>`;
+            if (triggers) analysis += `<li>直接的なトリガー：${escHtmlMT(triggers)}</li>`;
+            if (pastExperiences) analysis += `<li>類似した過去の経験：${escHtmlMT(pastExperiences)}</li>`;
+            if (values) analysis += `<li>触れられた重要な価値観：${escHtmlMT(values)}</li>`;
+            if (selfTalk) analysis += `<li>内部対話のパターン：${escHtmlMT(selfTalk)}</li>`;
             analysis += `</ul>`;
             
             return analysis;
@@ -817,7 +826,7 @@ h1, h2, h3 { color: var(--series-primary-dark); }
 
         // AI分析
         async function generateAIAnalysisFromAPI(situation, emotions, primaryEmotion, intensity, bodyResponse, triggers, pastExperiences, values, selfTalk) {
-            const prompt = `あなたはリフレクション支援の専門家です。以下の情報をもとに、ギブスのリフレクションサイクルの「感情」ステップについて深い分析を行ってください。
+            const prompt = `あなたは看護学生のリフレクションを支援するコーチです。学生の代わりに解釈したり、振り返りの文章を書いたり、心理的メカニズムを断定したりしないでください。返すのは「問い」と「観点」だけです。学生自身が考えて書けるよう支援してください。
 
 【状況の説明】
 ${situation}
@@ -825,7 +834,7 @@ ${situation}
 【感じた感情】
 ${emotions}
 
-【主な感情】${primaryEmotion}（強さ：${intensity}/10）
+【主な感情】${escHtmlMT(primaryEmotion)}（強さ：${escHtmlMT(intensity)}/10）
 
 【身体的反応】
 ${bodyResponse || '記入なし'}
@@ -842,15 +851,15 @@ ${values || '記入なし'}
 【内部対話】
 ${selfTalk || '記入なし'}
 
-以下の4つのセクションで分析してください。各セクションはHTMLのpタグやulタグを使って記述してください：
+以下の4つのセクションで、すべて問い・観点の形で返してください。HTMLタグは使わず、プレーンテキストで書いてください：
 
-1. mainAnalysis：感情の深い背景、心理的メカニズム、感情の意味について200字程度で分析
-2. sentimentAnalysis：感情の極性（ポジティブ/ネガティブ/複合）とその特徴をspanタグのバッジで表示
-3. keywordsAnalysis：重要な感情キーワードをspanタグのバッジ形式で5〜8個抽出
-4. cognitiveAnalysis：思考パターンの特徴と成長につながる気づきを200字程度で分析
+1. mainAnalysis：感情の背景を自分で掘り下げるための問いを3つ（解釈の断定はしない）
+2. sentimentAnalysis：感情の向き（ポジティブ／ネガティブ／複合）を自分で確かめるための問いを2つ
+3. keywordsAnalysis：学生が書いた言葉の中から、注目すると深まりそうな言葉を5〜8個挙げ、それぞれ一言の問いを添える
+4. cognitiveAnalysis：考え方のクセに自分で気づくための問いを3つ（パターンの断定はしない）
 
 必ず以下のJSON形式のみで返してください（他のテキストは不要）：
-{"mainAnalysis":"...","sentimentAnalysis":"...","keywordsAnalysis":"...","cognitiveAnalysis":"..."}`;
+{"mainAnalysis":"...","sentimentAnalysis":"...","keywordsAnalysis":"...","cognitiveAnalysis":"..."}`
 
             const text = await callAI(prompt);
             const clean = text.replace(/```json|```/g, "").trim();
@@ -881,6 +890,7 @@ ${selfTalk || '記入なし'}
 
             // 基本分析
             const basicAnalysisResult = generateAnalysis(situation, emotions, primaryEmotion, intensity, bodyResponse, triggers, pastExperiences, values, selfTalk);
+            document.getElementById('emotion-source-box').classList.remove('hidden');
             document.getElementById('emotion-analysis-result').innerHTML = basicAnalysisResult;
             document.getElementById('analysis-loading').classList.remove('hidden');
             document.getElementById('results-container').classList.remove('hidden');
@@ -889,13 +899,14 @@ ${selfTalk || '記入なし'}
 
             try {
                 const aiResult = await generateAIAnalysisFromAPI(situation, emotions, primaryEmotion, intensity, bodyResponse, triggers, pastExperiences, values, selfTalk);
-                document.getElementById('ai-analysis-result').innerHTML = aiResult.mainAnalysis;
-                document.getElementById('sentiment-result').innerHTML = aiResult.sentimentAnalysis;
-                document.getElementById('keywords-result').innerHTML = aiResult.keywordsAnalysis;
-                document.getElementById('cognitive-result').innerHTML = aiResult.cognitiveAnalysis;
+                const setQ = (id, v) => { const el=document.getElementById(id); el.style.whiteSpace='pre-wrap'; el.textContent = String(v==null?'':v); };
+                setQ('ai-analysis-result', aiResult.mainAnalysis);
+                setQ('sentiment-result', aiResult.sentimentAnalysis);
+                setQ('keywords-result', aiResult.keywordsAnalysis);
+                setQ('cognitive-result', aiResult.cognitiveAnalysis);
             } catch (err) {
                 const hint = '（GeminiのAPIキーが正しいか確認してください。他のツールで使えているキーは自動で入ります）';
-                document.getElementById('ai-analysis-result').innerHTML = '<p style="color:red;">AI分析中にエラーが発生しました：' + (err && err.message ? err.message : err) + '<br>' + hint + '</p>';
+                document.getElementById('ai-analysis-result').innerHTML = '<p style="color:red;">AIの問い作成中にエラーが発生しました：' + escHtmlMT(err && err.message ? err.message : err) + '<br>' + escHtmlMT(hint) + '</p>';
                 console.error(err);
             } finally {
                 document.getElementById('analysis-loading').classList.add('hidden');
@@ -912,14 +923,14 @@ ${selfTalk || '記入なし'}
             if (primaryEmotion === 'その他') primaryEmotion = document.getElementById('other-emotion').value;
             const intensity = document.getElementById('intensity').value;
             const now = new Date().toLocaleString('ja-JP');
-            const sec = (title, body) => body ? `<h3>${title}</h3><p>${body.replace(/\n/g,'<br>')}</p>` : '';
+            const sec = (title, body) => body ? `<h3>${title}</h3><p>${escHtmlMT(body).replace(/\n/g,'<br>')}</p>` : '';
 
             let summary = `<p><strong>記録日時：</strong>${now}</p>`;
             summary += sec('0. 前回の行動計画の実施結果', getV('followup'));
-            summary += `<h3>1. 状況の説明（Description）</h3><p>${situation || '記入なし'}</p>`;
-            let feelings = `主な感情：<strong>${primaryEmotion}</strong>（強さ：${intensity}/10）`;
+            summary += `<h3>1. 状況の説明（Description）</h3><p>${escHtmlMT(situation || '記入なし').replace(/\n/g,'<br>')}</p>`;
+            let feelings = `主な感情：<strong>${escHtmlMT(primaryEmotion)}</strong>（強さ：${escHtmlMT(intensity)}/10）`;
             const fsub = [['感じた感情', getV('emotions')],['身体的反応', getV('body-response')],['感情のトリガー', getV('triggers')],['類似した過去の経験', getV('past-experiences')],['触れられた価値観・信念', getV('values')],['内部対話', getV('self-talk')]];
-            fsub.forEach(([k,v])=>{ if(v) feelings += `<br>${k}：${v.replace(/\n/g,'<br>')}`; });
+            fsub.forEach(([k,v])=>{ if(v) feelings += `<br>${k}：${escHtmlMT(v).replace(/\n/g,'<br>')}`; });
             summary += `<h3>2. 感情（Feelings）</h3><p>${feelings}</p>`;
             const evalBody = [getV('evaluation-good') && '【良かった点】'+getV('evaluation-good'), getV('evaluation-bad') && '【悪かった点】'+getV('evaluation-bad')].filter(Boolean).join('\n');
             summary += sec('3. 評価（Evaluation）', evalBody);
@@ -965,7 +976,8 @@ ${selfTalk || '記入なし'}
                 followup: getV('followup')
             };
             savedAnalyses.push(analysis);
-            localStorage.setItem('emotionAnalyses', JSON.stringify(savedAnalyses));
+            try { localStorage.setItem('emotionAnalyses', JSON.stringify(savedAnalyses)); }
+            catch(e) { savedAnalyses.pop(); alert('保存に失敗しました: ' + (e && e.message ? e.message : e)); return; }
             updateHistoryList();
             alert('分析が保存されました。行動計画は次回このツールの冒頭に表示されます。');
         }
@@ -977,14 +989,30 @@ ${selfTalk || '記入なし'}
                 historyList.innerHTML = '<p>まだ履歴がありません。</p>';
                 return;
             }
-            let html = '<table><tr><th>日時</th><th>主な感情</th><th>強さ</th><th>状況（抜粋）</th></tr>';
+            let html = '<div style="margin-bottom:8px;"><button type="button" onclick="deleteAllHistory()" style="background:none;border:1px solid #b53020;color:#b53020;border-radius:6px;padding:6px 12px;cursor:pointer;">🗑 保存履歴をすべて削除</button></div>';
+            html += '<table><tr><th>日時</th><th>主な感情</th><th>強さ</th><th>状況（抜粋）</th><th>削除</th></tr>';
             [...savedAnalyses].reverse().forEach(a => {
-                html += `<tr><td>${a.date}</td><td>${a.emotion}</td><td>${a.intensity}/10</td><td>${(a.situation || '').substring(0, 50)}...</td></tr>`;
+                html += `<tr><td>${escHtmlMT(a.date)}</td><td>${escHtmlMT(a.emotion)}</td><td>${escHtmlMT(a.intensity)}/10</td><td>${escHtmlMT((a.situation || '').substring(0, 50))}...</td><td><button type="button" onclick="deleteHistoryItem(${Number(a.id)||0})" style="background:none;border:1px solid #b53020;color:#b53020;border-radius:6px;padding:4px 10px;cursor:pointer;">削除</button></td></tr>`;
             });
             html += '</table>';
             historyList.innerHTML = html;
         }
 
+        function deleteHistoryItem(id) {
+            if (!confirm('この履歴を削除しますか？')) return;
+            savedAnalyses = savedAnalyses.filter(a => Number(a.id) !== Number(id));
+            try { localStorage.setItem('emotionAnalyses', JSON.stringify(savedAnalyses)); }
+            catch(e) { alert('削除の保存に失敗しました: ' + (e && e.message ? e.message : e)); return; }
+            updateHistoryList();
+        }
+        function deleteAllHistory() {
+            if (!confirm('保存履歴をすべて削除しますか？この操作は取り消せません。')) return;
+            savedAnalyses = [];
+            try { localStorage.removeItem('emotionAnalyses'); localStorage.removeItem('matome_autosave'); }
+            catch(e) { alert('削除に失敗しました: ' + (e && e.message ? e.message : e)); return; }
+            updateHistoryList();
+            alert('保存履歴と自動保存を削除しました。');
+        }
         // パターン分析
         function analyzeEmotionPatterns() {
             const result = document.getElementById('patterns-result');
@@ -999,10 +1027,10 @@ ${selfTalk || '記入なし'}
             });
             const topEmotion = Object.entries(emotionCount).sort((a,b) => b[1]-a[1])[0];
             let html = `<p>合計 <strong>${savedAnalyses.length}件</strong> の記録を分析しました。</p>`;
-            html += `<p>最も多く記録された感情：<strong>${topEmotion[0]}（${topEmotion[1]}回）</strong></p>`;
+            html += `<p>最も多く記録された感情：<strong>${escHtmlMT(topEmotion[0])}（${topEmotion[1]}回）</strong></p>`;
             html += '<p>感情の内訳：';
             Object.entries(emotionCount).forEach(([e, c]) => {
-                html += `<span class="badge">${e}：${c}回</span>`;
+                html += `<span class="badge">${escHtmlMT(e)}：${c}回</span>`;
             });
             html += '</p>';
             result.innerHTML = html;
@@ -1026,12 +1054,11 @@ ${selfTalk || '記入なし'}
         try {
             const keyEl = document.getElementById('api-key');
             const shared = localStorage.getItem('gemini_api_key');
-            if (shared && keyEl && !keyEl.value) keyEl.value = shared;
+            if (shared && keyEl && !keyEl.value && isValidGeminiKeyMT(shared)) keyEl.value = shared;
             if (keyEl) keyEl.addEventListener('input', function(){
-                try {
-                    if (keyEl.value.trim()) localStorage.setItem('gemini_api_key', keyEl.value.trim());
-                    else localStorage.removeItem('gemini_api_key');
-                } catch(e) {}
+                // 空欄・入力途中では共有キーを消さない／伝播しない
+                const v = keyEl.value.trim();
+                if (isValidGeminiKeyMT(v)) { try { localStorage.setItem('gemini_api_key', v); } catch(e) {} }
             });
         } catch(e) {}
         // 前回の行動計画を表示（サイクルを回す）
@@ -1273,7 +1300,7 @@ ${selfTalk || '記入なし'}
         if (el.value && el.value.trim()) has = true;
       });
       document.querySelectorAll('.rf-chk').forEach(function (c) { data.checks.push(c.checked); });
-      if (!has && !data.checks.some(Boolean)) return;
+      if (!has && !data.checks.some(Boolean)) { try{localStorage.removeItem(KEY);}catch(e){} return; }
       localStorage.setItem(KEY, JSON.stringify(data));
     } catch (e) {}
   }
