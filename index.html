@@ -271,6 +271,32 @@ button:disabled { opacity: .55; cursor: wait; }
 .series-nav-link:hover { border-color: var(--series-accent); }
 .series-nav-link.active { background: var(--series-accent); border-color: var(--series-accent); color: #fff; font-weight: 700; }
 </style>
+
+<style>
+/* iPhone表示修正: 横はみ出し・APIキー欄の重なり防止 */
+html,body{max-width:100%;overflow-x:hidden}
+*,*::before,*::after{box-sizing:border-box}
+input,select,textarea{max-width:100%;min-width:0}
+h1{overflow-wrap:anywhere}
+.series-header{flex-wrap:wrap}
+.series-brand{white-space:normal}
+.ai-settings-bar{padding-left:16px;padding-right:16px}
+.ai-key-wrap{flex:1 1 100%;min-width:0;flex-wrap:wrap}
+.ai-key-input{flex:1 1 160px;min-width:0;width:auto}
+.ai-key-toggle,.ai-test-btn{flex-shrink:0}
+.app-header{padding-left:16px;padding-right:16px}
+.api-box{flex-wrap:wrap;max-width:100%}
+.api-box input{flex:1 1 160px;min-width:0;width:auto}
+.api-box button{flex-shrink:0}
+.api-key-group input{width:100%;padding-right:44px}
+#api-key{width:100%}
+#apiKeyInput{max-width:100%}
+@media (max-width:480px){
+  .ai-settings-bar{gap:8px}
+  .ai-select{max-width:100%;white-space:normal}
+  .app-header h1{font-size:19px}
+}
+</style>
 </head>
 <body>
 <header class="series-header"><a class="series-brand" href="https://masayukiosato-ops.github.io/">🩺 看護実習サポート</a><nav class="series-nav"><a class="series-nav-link" href="https://masayukiosato-ops.github.io/14koumoku/">14項目</a><a class="series-nav-link" href="https://masayukiosato-ops.github.io/Nurse-techo/">ナース手帖</a><a class="series-nav-link" href="https://masayukiosato-ops.github.io/kanrenzu/">関連図</a><a class="series-nav-link active" href="https://masayukiosato-ops.github.io/matome/">まとめ</a></nav></header>
