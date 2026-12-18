@@ -333,7 +333,7 @@ h1{overflow-wrap:anywhere}
         </div>
         
         <div id="input-tab" class="tab-content active">
-            <div role="alert" style="margin:0 0 12px;padding:10px 14px;background:#fff3cd;border:1px solid #e0a800;border-radius:8px;color:#664d03;font-size:13px;line-height:1.6;">⚠️ 患者さんを特定できる情報（氏名・ID等）は入力しないでください。入力内容はAI分析のためGoogle（Gemini）へ送信されます。</div>
+            <div role="alert" style="margin:0 0 12px;padding:10px 14px;background:#fff3cd;border:1px solid #e0a800;border-radius:8px;color:#664d03;font-size:13px;line-height:1.6;">⚠️ 患者さんを特定できる情報（氏名・ID等）は入力しないでください。入力内容はAI分析のためGoogle（Gemini）へ送信されます。<br>OK例：「70代男性、肺炎で入院中、退院調整中」／NG例：氏名・生年月日・病院名・病棟名・入院日、珍しい疾患＋職種＋家族構成など、組み合わせで特定できる情報。<br>使用前に学校・実習先の生成AI利用規定を確認してください。許可されていない場合はAI機能を使わず、入力・整理機能のみ使ってください。</div>
             <div id="prev-plan-box" class="hidden" style="background:#fdf6ec;border:1px solid #e8d5ae;border-radius:8px;padding:12px;margin-bottom:14px;">
                 <strong>🔁 前回の行動計画（サイクルを回す）</strong>
                 <p id="prev-plan-text" style="white-space:pre-wrap;margin:8px 0;"></p>
@@ -416,7 +416,7 @@ h1{overflow-wrap:anywhere}
                 </div>
                 <div id="api-key-group" class="form-group">
                     <label for="api-key" id="api-key-label">Gemini APIキー：</label>
-                    <input type="password" id="api-key" placeholder="AIza... (Google AI Studio APIキー)">
+                    <input type="password" id="api-key" placeholder="APIキー（Google AI Studio）">
                     <small id="api-key-hint" style="color:#666;display:block;margin-top:4px;">Google AI Studio（aistudio.google.com）で無料取得できます。</small>
                 </div>
             </div>
@@ -577,7 +577,7 @@ h1{overflow-wrap:anywhere}
     
     <script>
         function escHtmlMT(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-        function isValidGeminiKeyMT(v){return /^AIza[0-9A-Za-z_-]{20,}$/.test(String(v||'').trim());}
+        function isValidGeminiKeyMT(v){return /^(AIza|AQ\.)[0-9A-Za-z_.-]{20,}$/.test(String(v||'').trim());}
         // 保存されたデータを格納する配列
         let savedAnalyses = [];
         
@@ -781,8 +781,13 @@ h1{overflow-wrap:anywhere}
                 throw new Error('AIサービスから読み取れない応答が返りました（応答形式の問題です。APIキーの問題とは限りません）。時間をおいて、もう一度お試しください。');
             }
             if (!response.ok || (data && data.error)) {
-                const msg = data && data.error && data.error.message ? data.error.message : ('HTTP ' + response.status);
-                throw new Error('AIサービスでエラーが発生しました：' + msg + '（APIキー・利用上限を確認してください）');
+                const st = response.status;
+                const msg = (st === 400) ? '送信内容またはAPIキーに問題があり、AIが受け付けませんでした。APIキーが正しいか確認してください。'
+                    : (st === 401 || st === 403) ? 'APIキーが無効か、このキーでは利用できない状態です。Google AI Studioでキーの状態を確認してください。'
+                    : (st === 404) ? '使用するAIモデルが見つかりませんでした。時間をおいてもう一度お試しください。続く場合は管理者に連絡してください。'
+                    : (st === 429) ? 'AIの利用制限（回数・上限）に達しました。しばらく待ってから、もう一度お試しください。'
+                    : 'AIサーバーでエラーが発生しました（コード ' + st + '）。時間をおいて、もう一度お試しください。';
+                throw new Error('AIサービスでエラーが発生しました。' + msg);
             }
             const candidate = data && Array.isArray(data.candidates) ? data.candidates[0] : null;
             if (!candidate) {
